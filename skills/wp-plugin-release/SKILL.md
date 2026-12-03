@@ -1,6 +1,6 @@
 ---
 name: wp-plugin-release
-description: "Use when bumping a WordPress plugin version or cutting a release — syncing version across all sources: plugin header (Version: X.Y.Z), version constant (define MY_PLUGIN_VERSION), readme.txt (Stable tag + Changelog + Upgrade Notice), CHANGELOG.md, and .pot Project-Id-Version; following semver (major/minor/patch) rules; running pre-release checks (composer lint / analyze / test, grep for stale version strings); creating a git tag; and deciding what NOT to bump (DB schema version, historical changelog entries). Triggers: \"release version 1.2.3\", \"bump the version\", \"update the changelog\", \"sync version numbers\", \"prepare the release\", \"tag this version\", \"version is out of sync\", \"update Stable tag\", \"what needs to change for a release\", \"changelog entry\", \"update readme.txt version\", \"bump to 2.0.0\", \"Version header in plugin file\", \"define MY_PLUGIN_VERSION\", \"semver patch vs minor vs major\", \"Project-Id-Version in POT\", \"grep for old version strings\", \"git tag for release\", \"Upgrade Notice section\", \"what to bump vs not bump\". Not for: WP.org SVN deploy or first-time submission — use `wp-org-submission`."
+description: "Use when bumping a WordPress plugin version or cutting a release — syncing version across all sources: plugin header (Version: X.Y.Z), version constant (define MY_PLUGIN_VERSION), readme.txt (Stable tag + Changelog + Upgrade Notice), CHANGELOG.md, and .pot Project-Id-Version; following semver (major/minor/patch) rules; running pre-release checks (composer lint / analyze / test, grep for stale version strings); checking every file name that ships to WP.org (.distignore); creating a git tag; and deciding what NOT to bump (DB schema version, historical changelog entries). Triggers: \"release version 1.2.3\", \"bump the version\", \"update the changelog\", \"sync version numbers\", \"prepare the release\", \"tag this version\", \"version is out of sync\", \"update Stable tag\", \"what needs to change for a release\", \"changelog entry\", \"update readme.txt version\", \"bump to 2.0.0\", \"Version header in plugin file\", \"define MY_PLUGIN_VERSION\", \"semver patch vs minor vs major\", \"Project-Id-Version in POT\", \"grep for old version strings\", \"git tag for release\", \"Upgrade Notice section\", \"what to bump vs not bump\", \"what ships to WP.org\", \"check release files\". Not for: WP.org SVN deploy or first-time submission — use `wp-org-submission`."
 ---
 
 # WordPress Plugin Release / Version Sync
@@ -44,6 +44,24 @@ If header/constant/Stable-tag disagree, that drift IS the problem — pick the t
 
 - **Schema / DB version** (e.g. `LicenseModel::$db_version`) — independent of plugin version. Only bump when the table actually changed, since it gates data migrations.
 - Historical changelog entries or point-in-time docs.
+
+## Check every file name that ships (every WP.org release)
+
+The deploy (e.g. `10up/action-wordpress-plugin-deploy`) copies everything `.distignore` does not exclude, and WP.org SVN is public. Before every release, build the exact package and read **every file name** in it:
+
+```bash
+tmp=$(mktemp -d); mkdir -p "$tmp/src" "$tmp/pkg"
+git archive HEAD | tar -x -C "$tmp/src"
+rsync -rc --exclude-from=.distignore "$tmp/src/" "$tmp/pkg/"
+ls -A "$tmp/pkg"                                                     # top level, read each name
+find "$tmp/pkg" -type f -not -path '*/vendor/*' -not -path '*/build/*' | sed "s#$tmp/pkg/##" | sort   # every file
+find "$tmp/pkg" -iname '*.md' -o -iname 'AUDIT*' -o -iname '*.env*' -o -iname '*.sql' -o -iname '*.log'  # must be empty
+```
+
+- Flag any dev/internal file: audits, `*.md` (FEATURES, HOOKS, AGENTS, CLAUDE, plans), `.claude/`, tests, configs, dumps, secrets. An audit doc is a public vulnerability list.
+- Fix by adding the path to `.distignore` (anchored, e.g. `/AUDIT-develop.md`), re-run, confirm the list is clean.
+- Also compare against the live trunk: `curl -s https://plugins.svn.wordpress.org/<slug>/trunk/ | grep -oE 'href="[^"]+"'`.
+- Report the shipped top-level list in the release reply, even when clean.
 
 ## Verify
 
