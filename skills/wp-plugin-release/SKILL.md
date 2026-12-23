@@ -5,7 +5,7 @@ description: "Use when bumping a WordPress plugin version or cutting a release �
 
 # WordPress Plugin Release / Version Sync
 
-> **Model note:** Mechanical file edits — works well on `haiku`. No reasoning across ambiguous code; all sources are explicit (header, constant, readme.txt, changelog).
+> **Model note:** The version edits are mechanical and work well on `haiku`. Reading the commits and writing the changelog is not; use a stronger model for that.
 
 Bump a WP plugin version coherently. Prevents the classic drift where the plugin header says one version, the `readme.txt` `Stable tag` another, and the `.pot` a third.
 
@@ -27,6 +27,21 @@ grep -n "Stable tag" readme.txt
 ```
 
 If header/constant/Stable-tag disagree, that drift IS the problem — pick the target version and sync all of them. Choose the bump by semver: new backward-compatible features → minor; fixes only → patch; breaking → major. Internal-only refactors (dir rename) don't force a major.
+
+## Read every commit since the last release (required)
+
+Do this whenever a release is prepared, before picking the version or writing the changelog. Read the **full message of every commit**, not only the subject lines or PR titles, and do not filter out `docs`, `test`, `chore` or merge commits. For free + pro releases, do it in each repo.
+
+```bash
+base=$(git describe --tags --abbrev=0)      # no tags? use the last release's version-bump commit
+git rev-list --count "$base"..HEAD          # how many must be read
+git log --reverse --format='=== %h %an %ad%n%B' --date=short "$base"..HEAD > "$(mktemp -d)/commits.txt"
+```
+
+- Read that file to the end, in parts when it is long. Never cut it with `head`, `cut`, `grep` or `--oneline`; the messages read must equal the count.
+- When a message is vague or a changelog line depends on it, read its diff (`git show <sha>`) and its PR.
+- Every user-facing change goes in the changelog or is listed in the reply as left out, with the reason.
+- State the result in the reply: "Read N of N commits since <base>". If any were not read, say so; never imply a full read.
 
 ## Sources to update (all, in lockstep)
 
